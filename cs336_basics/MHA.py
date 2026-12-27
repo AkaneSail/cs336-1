@@ -1,3 +1,5 @@
+import math
+
 import torch
 
 def softmax(x: torch.Tensor, dim: int = -1) -> torch.Tensor:
@@ -14,3 +16,28 @@ def softmax(x: torch.Tensor, dim: int = -1) -> torch.Tensor:
 
     # 4. 计算最终结果
     return exp_x / sum_exp
+
+
+def scaled_dot_product_attention(
+        q: torch.Tensor,
+        k: torch.Tensor,
+        v: torch.Tensor,
+        mask: torch.Tensor = None,
+) -> torch.Tensor:
+    d_k = q.size(-1)
+    '''
+    Q: [... n dk]
+    k: [... m dk]
+    v: [... m dv]
+    '''
+    # 计算 Q @ K^T， 结果为 Q 的行数 + K 的列数
+    scores = torch.einsum('...n k, ...m k -> ...nm', q, k) / math.sqrt(d_k)
+
+    if mask is not None:
+        scores = scores.masked_fill(mask == 0, float('-inf'))
+
+    scores = softmax(scores, dim=-1)
+
+    attention = torch.einsum('...n m, ...m v -> ...n v', scores, v)
+
+    return attention
