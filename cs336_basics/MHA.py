@@ -80,7 +80,7 @@ class MultiHeadAttention(nn.Module):
         k = rearrange(self.k_proj(x), '... s (h d) -> ... h s d', h=self.num_heads)
         v = rearrange(self.v_proj(x), '... s (h d) -> ... h s d', h=self.num_heads)
 
-        seq_len = x.shape[1]
+        seq_len = x.shape[-2]
 
         if self.rope is not None:
             if token_positions is None:
