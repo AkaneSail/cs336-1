@@ -28,8 +28,15 @@ def run_linear(
     Returns:
         Float[Tensor, "... d_out"]: The transformed output of your linear module.
     """
+    from cs336_basics.linear import Linear
+    # 1. 实例化
+    layer = Linear(d_in, d_out, device=in_features.device, dtype=in_features.dtype)
 
-    raise NotImplementedError
+    # 2. 加载权重
+    layer.load_state_dict({"w": weights})
+
+    # 3. 运行前向传播
+    return layer(in_features)
 
 
 def run_embedding(
