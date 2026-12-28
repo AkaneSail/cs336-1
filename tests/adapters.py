@@ -436,8 +436,38 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    from cs336_basics.transformer import TransformerLM
+    model = TransformerLM(
+        vocab_size,
+        context_length,
+        d_model,
+        num_layers,
+        num_heads,
+        d_ff,
+        rope_theta,
+        device=in_indices.device,
+        dtype=torch.float32,
+    )
 
+    # 加载 Embedding 和最终层
+    model.embedding.w.data.copy_(weights["token_embeddings.weight"])
+    model.ln_final.w.data.copy_(weights["ln_final.weight"])
+    model.final.w.data.copy_(weights["lm_head.weight"])
+
+    # 逐层加载 Block
+    for i in range(num_layers):
+        layer = model.layers[i]
+        prefix = f"layers.{i}."
+        layer.mha.q_proj.w.data.copy_(weights[f"{prefix}attn.q_proj.weight"])
+        layer.mha.k_proj.w.data.copy_(weights[f"{prefix}attn.k_proj.weight"])
+        layer.mha.v_proj.w.data.copy_(weights[f"{prefix}attn.v_proj.weight"])
+        layer.mha.w_output.w.data.copy_(weights[f"{prefix}attn.output_proj.weight"])
+        layer.ln1.w.data.copy_(weights[f"{prefix}ln1.weight"])
+        layer.ffn.w1.w.data.copy_(weights[f"{prefix}ffn.w1.weight"])
+        layer.ffn.w2.w.data.copy_(weights[f"{prefix}ffn.w2.weight"])
+        layer.ffn.w3.w.data.copy_(weights[f"{prefix}ffn.w3.weight"])
+        layer.ln2.w.data.copy_(weights[f"{prefix}ln2.weight"])
+    return model(in_indices)
 
 def run_rmsnorm(
     d_model: int,

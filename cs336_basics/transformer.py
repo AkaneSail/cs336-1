@@ -4,6 +4,7 @@ from .MHA import MultiHeadAttention
 from .RMSNorm import RMSNorm
 from .SwiGLU import SwiGLU
 from .linear import Linear
+from .embedding import Embedding
 class TransformBlock(nn.Module):
     def __init__(self, d_model: int, num_heads: int,
                  d_ff: int,
@@ -43,10 +44,65 @@ class TransformBlock(nn.Module):
             x = x + self.ffn(self.ln2(x))
         # 原版 transformer
         elif self.norm_mode == "post":
-            x = self.ln1(self.mha(self.ln1(x), token_positions))
+            x = self.ln1(x + self.mha(x, token_positions))
             x = self.ln2(x + self.ffn(x))
 
         return x
 
+
+class TransformerLM(nn.Module):
+    def __init__(self, vocab_size: int,
+                 context_length: int,
+                 d_model: int,
+                 num_layers: int,
+                 num_heads: int,
+                 d_ff: int,
+                 rope_theta: float,
+                 device = None,
+                 dtype = None,
+                 norm_mode: str = "pre",
+                 ffn_mode: str = "swiglu"):
+        super().__init__()
+
+        self.context_length = context_length
+        self.d_model = d_model
+        self.num_layers = num_layers
+        self.num_heads = num_heads
+
+        self.embedding = Embedding(vocab_size, d_model, device, dtype)
+
+        # 构建多层 transformer
+        self.layers = nn.ModuleList([
+            TransformBlock(d_model,
+                           num_heads,
+                           d_ff,
+                           context_length,
+                           rope_theta,
+                           device = device,
+                           dtype = dtype,
+                           norm_mode = norm_mode,
+                           ffn_mode = ffn_mode)
+            for _ in range(num_layers)
+        ])
+
+        self.ln_final = RMSNorm(d_model, device = device, dtype = dtype)
+
+        # 最后一层线性变化输出词表
+        self.final = Linear(d_model, vocab_size, device = device, dtype = dtype)
+
+    def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
+
+        batch_size = token_ids.shape[0]
+        seq_len = token_ids.shape[1]
+
+        token_positions = torch.arange(seq_len, device=token_ids.device).unsqueeze(0).expand(batch_size, seq_len)
+
+        x = self.embedding(token_ids)
+
+        for layer in self.layers:
+            x = layer(x, token_positions = token_positions)
+
+        x = self.ln_final(x)
+        return self.final(x)
 
 
