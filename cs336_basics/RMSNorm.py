@@ -7,7 +7,7 @@ class RMSNorm(nn.Module):
         super().__init__()
         # 该层初始行为就是纯粹的 RMS 归一化（恒等缩放），训练起点稳定、梯度通畅
         self.d_model = d_model
-        self.w = nn.Parameter(torch.ones(d_model, device=device, dtype=dtype))
+        self.w = nn.Parameter(torch.ones(d_model, device = device, dtype = dtype))
         self.eps = eps
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

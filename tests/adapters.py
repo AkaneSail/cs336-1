@@ -328,7 +328,33 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    raise NotImplementedError
+    from cs336_basics.transformer import TransformBlock
+    transformer_block = TransformBlock(
+        d_model,
+        num_heads,
+        d_ff,
+        max_seq_len,
+        theta,
+        in_features.device,
+        in_features.dtype
+    )
+
+    mapping = {
+        "attn.q_proj.weight": transformer_block.mha.q_proj.w,
+        "attn.k_proj.weight": transformer_block.mha.k_proj.w,
+        "attn.v_proj.weight": transformer_block.mha.v_proj.w,
+        "attn.output_proj.weight": transformer_block.mha.w_output.w,
+        "ln1.weight": transformer_block.ln1.w,
+        "ffn.w1.weight": transformer_block.ffn.w1.w,
+        "ffn.w2.weight": transformer_block.ffn.w2.w,
+        "ffn.w3.weight": transformer_block.ffn.w3.w,
+        "ln2.weight": transformer_block.ln2.w,
+    }
+    for k, v in mapping.items():
+        v.data.copy_(weights[k])
+
+    return transformer_block(in_features)
+
 
 
 def run_transformer_lm(
