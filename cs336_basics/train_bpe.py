@@ -1,5 +1,6 @@
 import os
 from collections import defaultdict, Counter
+from pathlib import Path
 import regex as re  # type: ignore
 import json
 
@@ -280,17 +281,21 @@ def save_tokenizer_files(vocab, merges, out_dir):
 
 
 def main():
-    input_path = "../data/TinyStoriesV2-GPT4-train.txt"  # 你的原始文本路径
+    project_root = Path(__file__).resolve().parents[1]
+    data_dir = project_root / "data"
+    input_path = data_dir / "TinyStoriesV2-GPT4-train.txt"
     vocab_size = 10000  # 作业要求的词表大小
     # input_path = "data/owt_train.txt" 
     # input_path = "data/chinese.txt" 
     # vocab_size = 1000 # 作业要求的词表大小
 
     special_tokens = ["<|endoftext|>"]
-    output_dir = "data/TinyStoriesV2-GPT4-train"
+    output_dir = data_dir / "TinyStoriesV2-GPT4-train"
 
     print(f"开始训练 BPE 分词器 (目标词表大小: {vocab_size})...")
     print("这可能需要几分钟，具体取决于你的 CPU 速度和倒排索引的效率。")
+    print(f"输入: {input_path}")
+    print(f"输出目录: {output_dir}")
 
     # 调用你之前写好的逻辑
     vocab, merges = train_bpe(input_path, vocab_size, special_tokens)

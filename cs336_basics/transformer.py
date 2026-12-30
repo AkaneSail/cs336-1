@@ -11,6 +11,7 @@ class TransformBlock(nn.Module):
                  context_length: int,
                  theta: float,
                  device = None, dtype = None,
+                 use_rms_norm: bool = True,
                  norm_mode: str = "pre",
                  ffn_mode: str = "swiglu"):
         super().__init__()
@@ -21,8 +22,12 @@ class TransformBlock(nn.Module):
         self.mha = MultiHeadAttention(d_model, num_heads, False,context_length, theta, device, dtype)
 
         # 传入 RMSNorm
-        self.ln1 = RMSNorm(d_model ,device = device, dtype = dtype)
-        self.ln2 = RMSNorm(d_model, device = device, dtype = dtype)
+        if use_rms_norm:
+            self.ln1 = RMSNorm(d_model ,device = device, dtype = dtype)
+            self.ln2 = RMSNorm(d_model, device = device, dtype = dtype)
+        else:
+            self.ln1 = nn.Identity()
+            self.ln2 = nn.Identity()
 
         # 初始化 ffn
         if ffn_mode == "swiglu":
@@ -60,6 +65,7 @@ class TransformerLM(nn.Module):
                  rope_theta: float,
                  device = None,
                  dtype = None,
+                 use_rms_norm: bool = True, 
                  norm_mode: str = "pre",
                  ffn_mode: str = "swiglu"):
         super().__init__()
@@ -80,13 +86,16 @@ class TransformerLM(nn.Module):
                            rope_theta,
                            device = device,
                            dtype = dtype,
+                           use_rms_norm = use_rms_norm,
                            norm_mode = norm_mode,
                            ffn_mode = ffn_mode)
             for _ in range(num_layers)
         ])
 
-        self.ln_final = RMSNorm(d_model, device = device, dtype = dtype)
-
+        if use_rms_norm:
+            self.ln_final = RMSNorm(d_model, device = device, dtype = dtype)
+        else:
+            self.ln_final = nn.Identity()
         # 最后一层线性变化输出词表
         self.final = Linear(d_model, vocab_size, device = device, dtype = dtype)
 
