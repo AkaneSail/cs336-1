@@ -1,5 +1,6 @@
 import argparse
 import os
+import random
 from pathlib import Path
 import torch
 import numpy as np
@@ -16,6 +17,27 @@ from .cross_entropy import cross_entropy
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
+def build_run_name(args) -> str:
+    """根据数据集、batch size、学习率、消融配置和随机种子生成实验名。"""
+    ablation_parts = []
+    if args.no_rms_norm:
+        ablation_parts.append("no_rms_norm")
+    if args.norm_mode == "post":
+        ablation_parts.append("post_norm")
+    if args.no_rope:
+        ablation_parts.append("no_rope")
+    if args.ffn_mode == "silu":
+        ablation_parts.append("silu")
+
+    name = (
+        f"{args.dataset_name}-bs{args.batch_size}"
+        f"-lr{args.lr:.1e}_{args.min_lr:.1e}"
+    )
+    if ablation_parts:
+        name += "-" + "_".join(ablation_parts)
+    return name + f"-s{args.seed}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     # --- 模型基础超参数 ---
@@ -26,6 +48,8 @@ def main():
     parser.add_argument("--num_heads", type=int, default=8)
     parser.add_argument("--d_ff", type=int, default=2048)
     parser.add_argument("--vocab_size", type=int, default=10000)
+    parser.add_argument("--dataset_name", type=str, default="TinyStories", help="用于生成实验名的数据集名称")
+    parser.add_argument("--seed", type=int, default=42, help="随机种子")
 
     # --- 实验/消融 (Ablation) 开关 ---
     # Ablation 1: 移除 RMSNorm
@@ -41,7 +65,7 @@ def main():
 
     # --- 优化器超参数 ---
     parser.add_argument("--lr", type=float, default=6e-4)
-    parser.add_argument("--max_iters", type=int, default=10000)
+    parser.add_argument("--max_iters", type=int, default=5000)
     parser.add_argument("--warmup_iters", type=int, default=1000)
     parser.add_argument("--min_lr", type=float, default=6e-5)
     parser.add_argument("--max_norm", type=float, default=1.0)
@@ -79,6 +103,16 @@ def main():
     )
     
     args = parser.parse_args()
+    if args.run_name is None:
+        args.run_name = build_run_name(args)
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(args.seed)
 
     os.makedirs(args.out_dir, exist_ok=True)
 
@@ -129,12 +163,18 @@ def main():
     if os.path.exists(ckpt_path):
         start_iter = load_checkpoint(ckpt_path, model, optimizer)
         print(f"Resuming from iteration {start_iter}")
+        if start_iter >= args.max_iters:
+            raise SystemExit(
+                f"检查点 iteration={start_iter} 已达到或超过当前 max_iters={args.max_iters}。"
+                "请更换 --out_dir，或先备份/删除该目录中的 ckpt.pt 再重新训练。"
+            )
 
     # 单独保留未包装的 model，这样保存的 state_dict 不会带 _orig_mod 前缀，
     # 评估和推理脚本可以直接加载。优化器仍然更新同一组参数。
     forward_model = torch.compile(model) if args.compile else model
 
     # 6. 初始化 SwanLab 监控
+    print(f"SwanLab Run: {args.run_name}")
     swanlab.init(
         project=args.swanlab_project,
         name=args.run_name,

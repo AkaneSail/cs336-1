@@ -11,7 +11,8 @@ cd "$REPO_ROOT"
 TRAIN_DATA_PATH="${TRAIN_DATA_PATH:-$REPO_ROOT/data/TinyStoriesV2-GPT4-train.bin}"
 VALID_DATA_PATH="${VALID_DATA_PATH:-$REPO_ROOT/data/TinyStoriesV2-GPT4-valid.bin}"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/data/out/TinyStories_baseline}"
-RUN_NAME="${RUN_NAME:-baseline_bs64_lr6e4}"
+# 留空时由 train.py 按数据集/batch/学习率/消融/seed 自动生成 Run 名称。
+RUN_NAME="${RUN_NAME:-}"
 SWANLAB_PROJECT_NAME="${SWANLAB_PROJECT_NAME:-cs336-pretraining-TinyStories-Ablations}"
 # 默认在线记录，API Key 从项目根目录的 .env 读取；也可改为 local/offline/disabled。
 SWANLAB_MODE="${SWANLAB_MODE:-online}"
@@ -38,7 +39,6 @@ args=(
     --train_data_path "$TRAIN_DATA_PATH"
     --valid_data_path "$VALID_DATA_PATH"
     --out_dir "$OUT_DIR"
-    --run_name "$RUN_NAME"
     --swanlab_project "$SWANLAB_PROJECT_NAME"
     --swanlab_mode "$SWANLAB_MODE"
     --swanlab_log_dir "$SWANLAB_LOG_DIR"
@@ -52,12 +52,16 @@ args=(
     --lr 6e-4
     --min_lr 6e-5
     --warmup_iters 700
-    --max_iters 7000
+    --max_iters 5000
     --max_norm 1.0
 )
 
 if [[ "$DEVICE" != "auto" ]]; then
     args+=(--device "$DEVICE")
+fi
+
+if [[ -n "$RUN_NAME" ]]; then
+    args+=(--run_name "$RUN_NAME")
 fi
 
 exec uv run python -m cs336_basics.train "${args[@]}" "$@"
